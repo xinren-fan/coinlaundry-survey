@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a56db">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="出店調査">
+<link rel="manifest" href="manifest.json">
+<title>コインランドリー出店調査</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--primary:#1a56db;--primary-dark:#1245b5;--success:#057a55;--danger:#c81e1e;--bg:#f3f4f6;--card:#fff;--text:#111827;--muted:#6b7280;--border:#e5e7eb;--safe-bottom:env(safe-area-inset-bottom,0px);}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;background:var(--bg);color:var(--text);height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.header{background:var(--primary);color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:10px;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.header-icon{font-size:22px}.header h1{font-size:17px;font-weight:700;flex:1}
+.bottom-nav{background:var(--card);border-top:1px solid var(--border);display:flex;padding-bottom:var(--safe-bottom);flex-shrink:0}
+.nav-btn{flex:1;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);background:none;border:none;cursor:pointer}
+.nav-btn.active{color:var(--primary)}.nav-btn svg{width:22px;height:22px}
+.screen{flex:1;overflow-y:auto;display:none;padding-bottom:8px}
+.screen.active{display:block}
+#map-screen{display:none;padding:0}
+#map-screen.active{display:flex;flex-direction:column}
+#leaflet-map{flex:1}
+.search-box{background:var(--card);padding:16px;border-bottom:1px solid var(--border)}
+.search-box label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px}
+.input-row{display:flex;gap:8px}
+.addr-input{flex:1;border:2px solid var(--border);border-radius:10px;padding:11px 14px;font-size:15px;outline:none}
+.addr-input:focus{border-color:var(--primary)}
+.gps-btn{background:var(--bg);border:2px solid var(--border);border-radius:10px;padding:0 12px;font-size:20px;cursor:pointer}
+.search-btn{width:100%;margin-top:10px;padding:13px;background:var(--primary);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer}
+.search-btn:disabled{background:#9ca3af}
+.section-title{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:14px 16px 6px}
+.card{background:var(--card);border-radius:12px;margin:6px 12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.07)}
+.card-header{padding:12px 14px 8px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.card-header .icon{font-size:18px}.card-header h3{font-size:14px;font-weight:700;flex:1}
+.card-header .badge{font-size:11px;background:var(--bg);border-radius:20px;padding:2px 8px;color:var(--muted)}
+.card-body{padding:10px 14px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat-item{background:var(--bg);border-radius:8px;padding:10px}
+.stat-label{font-size:11px;color:var(--muted);margin-bottom:4px}
+.stat-value{font-size:18px;font-weight:700}
+.stat-unit{font-size:11px;color:var(--muted)}
+.data-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px}
+.data-row:last-child{border-bottom:none}
+.data-row .dk{color:var(--muted);flex:1;margin-right:8px}
+.data-row .dv{font-weight:600;text-align:right}
+.competitor-item{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.competitor-item:last-child{border-bottom:none}
+.dist-badge{background:var(--primary);color:#fff;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:700;white-space:nowrap;flex-shrink:0;margin-top:2px}
+.dist-badge.far{background:var(--muted)}
+.comp-name{font-size:13px;font-weight:600;margin-bottom:2px}.comp-detail{font-size:11px;color:var(--muted)}
+.settings-form{padding:16px}
+.form-group{margin-bottom:16px}
+.form-group label{font-size:13px;font-weight:600;display:block;margin-bottom:6px}
+.form-group .hint{font-size:11px;color:var(--muted);margin-bottom:6px}
+.form-group input,.form-group select{width:100%;border:2px solid var(--border);border-radius:10px;padding:11px 14px;font-size:15px;outline:none}
+.form-group input:focus,.form-group select:focus{border-color:var(--primary)}
+.save-btn{width:100%;padding:13px;background:var(--success);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer}
+.api-link{display:block;text-align:center;color:var(--primary);font-size:13px;margin-top:12px;text-decoration:none}
+.loading{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 16px;gap:12px;color:var(--muted)}
+.spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{text-align:center;padding:48px 16px;color:var(--muted)}
+.empty .emoji{font-size:48px;display:block;margin-bottom:12px}
+.empty p{font-size:14px;line-height:1.6}
+.toast{position:fixed;bottom:calc(70px + var(--safe-bottom));left:50%;transform:translateX(-50%) translateY(20px);background:#1f2937;color:#fff;padding:10px 18px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap;z-index:9999}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.pdf-btn{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--primary);color:#fff;border:none;border-radius:10px;padding:13px 14px;font-size:14px;font-weight:700;cursor:pointer;width:calc(100% - 24px);margin:8px 12px}
+.notes-area{width:100%;border:2px solid var(--border);border-radius:10px;padding:10px;font-size:14px;resize:none;height:80px;outline:none;font-family:inherit}
+.notes-area:focus{border-color:var(--primary)}
+.score-ring{display:flex;flex-direction:column;align-items:center;gap:4px}
+.score-circle{width:80px;height:80px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#fff;flex-shrink:0}
+.score-A{background:linear-gradient(135deg,#057a55,#0e9f6e)}
+.score-B{background:linear-gradient(135deg,#1a56db,#3f83f8)}
+.score-C{background:linear-gradient(135deg,#d97706,#f59e0b)}
+.score-D{background:linear-gradient(135deg,#c81e1e,#e02424)}
+.score-label{font-size:11px;font-weight:700;color:var(--muted)}
+.analysis-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+.analysis-row:last-child{border-bottom:none}
+.analysis-icon{font-size:20px;width:28px;text-align:center;flex-shrink:0}
+.analysis-content{flex:1}
+.analysis-title{font-size:12px;font-weight:700;margin-bottom:2px}
+.analysis-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:4px 0}
+.analysis-fill{height:100%;border-radius:3px;transition:width .5s}
+.analysis-fill.green{background:#057a55}
+.analysis-fill.blue{background:#1a56db}
+.analysis-fill.orange{background:#d97706}
+.analysis-fill.red{background:#c81e1e}
+.analysis-text{font-size:11px;color:var(--muted)}
+.insight-box{background:var(--bg);border-radius:8px;padding:10px;margin-top:8px}
+.insight-box p{font-size:12px;line-height:1.7;color:var(--text)}
+.tag{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700;margin-right:4px}
+.tag-green{background:#d1fae5;color:#065f46}
+.tag-orange{background:#fef3c7;color:#92400e}
+.tag-red{background:#fee2e2;color:#991b1b}
+@media print{
+  .header,.bottom-nav,.search-box,.nav-btn,.pdf-btn,.notes-area+p{display:none!important}
+  .screen{display:block!important;height:auto!important;overflow:visible!important}
+  body{height:auto!important;overflow:visible!important;display:block!important}
+  .card{box-shadow:none;border:1px solid #ccc}
+}
+</style>
+</head>
+<body>
+<div class="header">
+  <span class="header-icon">&#x1FA63;</span>
+  <h1>&#x30B3;&#x30A4;&#x30F3;&#x30E9;&#x30F3;&#x30C9;&#x30EA;&#x30FC;&#x51FA;&#x5E97;&#x8ABF;&#x67FB;</h1>
+</div>
+<div class="screen active" id="search-screen">
+  <div class="search-box">
+    <label>&#x8ABF;&#x67FB;&#x4F4F;&#x6240;&#x3092;&#x5165;&#x529B;</label>
+    <div class="input-row">
+      <input class="addr-input" id="addr-input" type="text" placeholder="&#x4F8B;&#xFF1A;&#x6771;&#x4EAC;&#x90FD;&#x5927;&#x7530;&#x533A;&#x4E45;&#x304C;&#x539F;2&#x4E01;&#x76EE;25&#x756A;9&#x53F7;" autocomplete="off">
+      <button class="gps-btn" id="gps-btn">&#x1F4CD;</button>
+    </div>
+    <button class="search-btn" id="search-btn">&#x1F50D; &#x3053;&#x306E;&#x4F4F;&#x6240;&#x3067;&#x8ABF;&#x67FB;&#x3092;&#x958B;&#x59CB;</button>
+  </div>
+  <div id="result-area">
+    <div class="empty"><span class="emoji">&#x1F5FE;</span><p>&#x4F4F;&#x6240;&#x3092;&#x5165;&#x529B;&#x3057;&#x3066;&#x8ABF;&#x67FB;&#x30DC;&#x30BF;&#x30F3;&#x3092;&#x62BC;&#x3057;&#x3066;&#x304F;&#x3060;&#x3055;&#x3044;<br><br>&#x7AF6;&#x5408;&#x5E97;&#x30FB;&#x4EBA;&#x53E3;&#x30C7;&#x30FC;&#x30BF;&#x3092;&#x81EA;&#x52D5;&#x53D6;&#x5F97;&#x3057;&#x307E;&#x3059;</p></div>
+  </div>
+</div>
+<div class="screen" id="map-screen"><div id="leaflet-map"></div></div>
+<div class="screen" id="settings-screen">
+  <div class="settings-form">
+    <div class="form-group">
+      <label>e-Stat API&#x30AD;&#x30FC;</label>
+      <div class="hint">&#x4EBA;&#x53E3;&#x30FB;&#x4E16;&#x5E2F;&#x6570;&#x306E;&#x81EA;&#x52D5;&#x53D6;&#x5F97;&#x306B;&#x4F7F;&#x7528;&#xFF08;&#x7121;&#x6599;&#xFF09;</div>
+      <input type="text" id="estat-key" placeholder="API&#x30AD;&#x30FC;&#x3092;&#x5165;&#x529B;" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label>&#x7AF6;&#x5408;&#x5E97;&#x691C;&#x7D22;&#x534A;&#x5F84;</label>
+      <select id="radius-select">
+        <option value="500">500m</option>
+        <option value="1000" selected>1,000m</option>
+        <option value="1500">1,500m</option>
+        <option value="2000">2,000m</option>
+      </select>
+    </div>
+    <button class="save-btn" id="save-settings">&#x2705; &#x8A2D;&#x5B9A;&#x3092;&#x4FDD;&#x5B58;</button>
+    <a class="api-link" href="https://www.e-stat.go.jp/api/" target="_blank">&#x2192; e-Stat API&#x30AD;&#x30FC;&#x306E;&#x53D6;&#x5F97;&#x65B9;&#x6CD5;&#xFF08;&#x7121;&#x6599;&#xFF09;</a>
+  </div>
+</div>
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-screen="search-screen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>&#x8ABF;&#x67FB;
+  </button>
+  <button class="nav-btn" data-screen="map-screen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7z"/></svg>&#x5730;&#x56F3;
+  </button>
+  <button class="nav-btn" data-screen="settings-screen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>&#x8A2D;&#x5B9A;
+  </button>
+</nav>
+<div class="toast" id="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var map=null,currentLat=null,currentLon=null,competitors=[],popData={},lastAddress='',lastGeoName='';
+
+function getSettings(){return{estatKey:localStorage.getItem('estatKey')||'',radius:parseInt(localStorage.getItem('radius')||'1000')};}
+function loadSettings(){
+  var s=getSettings();
+  document.getElementById('estat-key').value=s.estatKey;
+  document.getElementById('radius-select').value=s.radius;
+}
+function showToast(msg){
+  var t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(function(){t.classList.remove('show');},2500);
+}
+
+document.getElementById('save-settings').addEventListener('click',function(){
+  localStorage.setItem('estatKey',document.getElementById('estat-key').value.trim());
+  localStorage.setItem('radius',document.getElementById('radius-select').value);
+  showToast('設定を保存しました');
+});
+
+document.querySelectorAll('.nav-btn').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    var t=btn.dataset.screen;
+    document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active');});
+    document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});
+    btn.classList.add('active');
+    document.getElementById(t).classList.add('active');
+    if(t==='map-screen') initMap();
+  });
+});
+
+document.getElementById('gps-btn').addEventListener('click',function(){
+  if(!navigator.geolocation){showToast('GPSが使用できません');return;}
+  var gbtn=document.getElementById('gps-btn');
+  gbtn.textContent='⏳';
+  navigator.geolocation.getCurrentPosition(
+    function(pos){
+      var lat=pos.coords.latitude,lon=pos.coords.longitude;
+      fetch('https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat='+lat+'&lon='+lon)
+        .then(function(r){return r.json();})
+        .then(function(d){
+          var muniCd=(d.results&&d.results.muniCd)||'';
+          var muniNm=(d.results&&d.results.muniNm)||'現在地';
+          document.getElementById('addr-input').value=muniNm;
+          gbtn.textContent='📍';
+          runSearchWithCoords(lat,lon,muniCd,muniNm);
+        })
+        .catch(function(){gbtn.textContent='📍';showToast('住所変換に失敗しました');});
+    },
+    function(err){
+      gbtn.textContent='📍';
+      var msg=err.code===1?'位置情報の許可が必要です（設定→Safari→位置情報）'
+             :err.code===3?'GPS取得タイムアウト。屋外でお試しください'
+             :'位置情報を取得できませんでした';
+      showToast(msg);
+    },
+    {enableHighAccuracy:true,timeout:12000,maximumAge:0}
+  );
+});
+
+function runSearchWithCoords(lat,lon,muniCd,muniNm){
+  var btn=document.getElementById('search-btn');
+  btn.disabled=true;btn.textContent='取得中...';
+  currentLat=lat;currentLon=lon;lastAddress=muniNm;lastGeoName=muniNm;
+  var s=getSettings();
+  document.getElementById('result-area').innerHTML='<div class="loading"><div class="spinner"></div><p>データを取得中...</p></div>';
+  Promise.all([
+    fetchPopulation(s.estatKey,muniCd).catch(function(e){return{_error:e.message};}),
+    fetchCompetitors(lat,lon,s.radius).catch(function(){return[];})
+  ]).then(function(res){
+    popData=res[0]||{};competitors=res[1]||[];
+    renderResults({lat:lat,lon:lon,municCode:muniCd,municName:muniNm},competitors,popData,s.radius);
+    if(map) updateMap(competitors,lat,lon);
+  }).catch(function(e){
+    document.getElementById('result-area').innerHTML='<div class="empty"><span class="emoji">⚠️</span><p>エラー: '+e.message+'</p></div>';
+  }).finally(function(){
+    btn.disabled=false;btn.textContent='🔍 この住所で調査を開始';
+  });
+}
+
+function geocode(address){
+  return fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q='+encodeURIComponent(address))
+    .then(function(r){return r.json();})
+    .then(function(data){
+      if(!data||data.length===0) throw new Error('住所が見つかりませんでした');
+      var f=data[0];
+      var lon=f.geometry.coordinates[0],lat=f.geometry.coordinates[1];
+      var name=f.properties.title||address;
+      return fetch('https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat='+lat+'&lon='+lon)
+        .then(function(r2){return r2.json();})
+        .then(function(d2){
+          var muniCd=(d2.results&&d2.results.muniCd)||'';
+          return{lat:lat,lon:lon,municCode:muniCd,municName:name};
+        })
+        .catch(function(){return{lat:lat,lon:lon,municCode:'',municName:name};});
+    });
+}
+
+function timedFetch(url,ms){
+  ms=ms||8000;
+  return new Promise(function(resolve,reject){
+    var done=false;
+    var id=setTimeout(function(){if(!done){done=true;reject(new Error('timeout'));}},ms);
+    fetch(url).then(function(r){if(!done){done=true;clearTimeout(id);resolve(r);}}).catch(function(e){if(!done){done=true;clearTimeout(id);reject(e);}});
+  });
+}
+
+function fetchPopulation(apiKey, municCode){
+  if(!apiKey||!municCode) return Promise.resolve({_error:!apiKey?'APIキー未設定':'市区町村コード取得失敗'});
+  var BASE='https://api.e-stat.go.jp/rest/3.0/app/json';
+
+  // カテゴリコードマップを構築
+  function buildCmap(objs){
+    if(!Array.isArray(objs)) objs=objs?[objs]:[];
+    var m={};
+    objs.forEach(function(o){
+      var id=o['@id'];
+      var cls=Array.isArray(o.CLASS)?o.CLASS:(o.CLASS?[o.CLASS]:[]);
+      cls.forEach(function(c){m[id+':'+c['@code']]=c['@name'];});
+    });
+    return m;
+  }
+
+  // 値を label→value のオブジェクトに変換（cat01+cat02を結合してラベル化）
+  function parseValues(values, cmap, areaFilter){
+    var result={};
+    var keys=['cat01','tab','cat02','cat03'];
+    (Array.isArray(values)?values:[values]).forEach(function(v){
+      if(areaFilter&&v['@area']&&v['@area']!==areaFilter) return;
+      var val=v['$'];
+      if(!val||val==='-'||val==='…'||val==='X') return;
+      var parts=[];
+      keys.forEach(function(k){if(v['@'+k]) parts.push(cmap[k+':'+v['@'+k]]||v['@'+k]);});
+      var label=parts.join('_');
+      if(label) result[label]=val;
+    });
+    return result;
+  }
+
+  // 1つのstatsDataIdからデータ取得（cdAreaあり→なし の順で試す）
+  function fetchOne(sid){
+    function doFetch(useArea){
+      var url=BASE+'/getStatsData?appId='+encodeURIComponent(apiKey)
+        +'&statsDataId='+sid+(useArea?'&cdArea='+municCode:'')
+        +'&metaGetFlg=Y&cntGetFlg=N&limit=500';
+      return timedFetch(url,12000).then(function(r){return r.json();})
+        .then(function(dd){
+          var gr=dd.GET_STATS_DATA;
+          if(!gr||gr.RESULT.STATUS!==0) return null;
+          var sd=gr.STATISTICAL_DATA;
+          var values=sd.DATA_INF&&sd.DATA_INF.VALUE||[];
+          var objs=sd.CLASS_INF&&sd.CLASS_INF.CLASS_OBJ||[];
+          var cmap=buildCmap(objs);
+          var parsed=parseValues(values,cmap,useArea?null:municCode);
+          return Object.keys(parsed).length>0?parsed:null;
+        }).catch(function(){return null;});
+    }
+    return doFetch(true).then(function(r){return r||doFetch(false);});
+  }
+
+  // getStatsList でIDを探す（cdAreaなし→全国表を探し、cdAreaありで補完）
+  function listIds(word, withArea){
+    var url=BASE+'/getStatsList?appId='+encodeURIComponent(apiKey)
+      +'&statsCode=00200521'+(withArea?'&cdArea='+municCode:'')
+      +'&searchWord='+word+'&limit=5';
+    return timedFetch(url,10000).then(function(r){return r.json();})
+      .then(function(ld){
+        var tables=(ld.GET_STATS_LIST&&ld.GET_STATS_LIST.DATALIST_INF&&ld.GET_STATS_LIST.DATALIST_INF.TABLE_INF)||[];
+        if(!Array.isArray(tables)) tables=tables?[tables]:[];
+        var BAD=['非金融','生産資産','経済計算','国民経済'];
+        return tables.filter(function(t){
+          var ti=t.TITLE?(t.TITLE['$']||t.TITLE):'';
+          return !BAD.some(function(b){return ti.indexOf(b)!==-1;});
+        }).map(function(t){return t['@id'];});
+      }).catch(function(){return[];});
+  }
+
+  // 検索クエリ定義（URL-encoded）
+  var QUERIES=[
+    '%E4%BA%BA%E5%8F%A3%E7%AD%89%E5%9F%BA%E6%9C%AC%E9%9B%86%E8%A8%88', // 人口等基本集計
+    '%E4%B8%96%E5%B8%AF%E6%95%B0',                                       // 世帯数
+    '%E5%B9%B4%E9%BD%A2%E5%88%A5%E4%BA%BA%E5%8F%A3',                   // 年齢別人口
+    '%E7%94%B7%E5%A5%B3%E5%88%A5%E4%BA%BA%E5%8F%A3'                    // 男女別人口
+  ];
+
+  // 全クエリを並列でID収集
+  var idPromises=QUERIES.map(function(q){
+    return Promise.all([listIds(q,true),listIds(q,false)])
+      .then(function(res){
+        var combined=[];
+        res[0].concat(res[1]).forEach(function(id){if(combined.indexOf(id)===-1)combined.push(id);});
+        return combined;
+      });
+  });
+
+  return Promise.all(idPromises).then(function(idLists){
+    var allIds=[];
+    idLists.forEach(function(ids){ids.forEach(function(id){if(allIds.indexOf(id)===-1)allIds.push(id);});});
+    if(allIds.length===0) return{_error:'国勢調査データが見つかりません(コード:'+municCode+')'};
+
+    // 全IDを並列取得してマージ
+    return Promise.all(allIds.slice(0,8).map(fetchOne)).then(function(results){
+      var merged={_source:'国勢調査2020',_municCode:municCode};
+      results.forEach(function(r){
+        if(!r) return;
+        Object.keys(r).forEach(function(k){if(!merged[k]) merged[k]=r[k];});
+      });
+      var POPKEYS=['人口','世帯','総数','男','女','年齢'];
+      var BADKEYS=['非金融','生産資産','固定資産'];
+      var ks=Object.keys(merged).filter(function(k){return k.charAt(0)!=='_';});
+      var hasPop=ks.some(function(k){return POPKEYS.some(function(p){return k.indexOf(p)!==-1;});});
+      var hasBad=ks.some(function(k){return BADKEYS.some(function(b){return k.indexOf(b)!==-1;});});
+      if(!hasPop||hasBad||ks.length===0) return{_error:'人口データ取得失敗(コード:'+municCode+')'};
+      return merged;
+    });
+  }).catch(function(e){return{_error:'通信エラー: '+e.message};});
+}
+
+
+function fetchCompetitors(lat,lon,radius){
+  var q='[out:json][timeout:25];('
+    +'node["shop"="laundry"](around:'+radius+','+lat+','+lon+');'
+    +'node["amenity"="laundry"](around:'+radius+','+lat+','+lon+');'
+    +'way["shop"="laundry"](around:'+radius+','+lat+','+lon+');'
+    +'node["name"~"\\u30b3\\u30a4\\u30f3\\u30e9\\u30f3\\u30c9\\u30ea|\\u30e9\\u30f3\\u30c9\\u30ea|laundry",i](around:'+radius+','+lat+','+lon+');'
+    +');out center tags;';
+  return fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:q})
+    .then(function(r){return r.json();})
+    .then(function(d){
+      var seen={};
+      return(d.elements||[]).map(function(el){
+        var la=el.lat||(el.center&&el.center.lat);
+        var lo=el.lon||(el.center&&el.center.lon);
+        if(!la||!lo) return null;
+        var dist=Math.round(hav(lat,lon,la,lo));
+        var tags=el.tags||{};
+        var name=tags['name:ja']||tags.name||tags['name:en']||'';
+        return{name:name,dist:dist,hours:tags.opening_hours||'',addr:tags['addr:full']||tags['addr:street']||'',lat:la,lon:lo};
+      }).filter(function(x){
+        if(!x) return false;
+        var key=Math.round(x.lat*1000)+','+Math.round(x.lon*1000);
+        if(seen[key]) return false;
+        seen[key]=true;
+        return true;
+      }).sort(function(a,b){return a.dist-b.dist;});
+    });
+}
+
+function hav(a,b,c,d){
+  var R=6371000,r=Math.PI/180;
+  var da=(c-a)*r,db=(d-b)*r;
+  var x=Math.sin(da/2)*Math.sin(da/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin(db/2)*Math.sin(db/2);
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+
+function fmt(v){
+  if(!v||v==='—') return '—';
+  var n=parseInt(String(v).replace(/,/g,''));
+  return isNaN(n)?v:n.toLocaleString('ja-JP');
+}
+function rate(a,b){
+  var na=parseInt(String(a||'').replace(/,/g,'')),nb=parseInt(String(b||'').replace(/,/g,''));
+  return(isNaN(na)||isNaN(nb)||nb===0)?'—':(na/nb*100).toFixed(1);
+}
+function fv(obj,keys){
+  if(!obj) return null;
+  var ent=Object.entries(obj).filter(function(e){return e[0].charAt(0)!=='_';});
+  function bestNum(candidates){
+    // 数値として最大のものを返す（合計値が一番大きいはず）
+    var best=null,bestN=-1;
+    candidates.forEach(function(e){
+      var n=parseInt(String(e[1]).replace(/,/g,''));
+      if(!isNaN(n)&&n>bestN){bestN=n;best=e[1];}
+    });
+    return best;
+  }
+  for(var i=0;i<keys.length;i++){
+    var k=keys[i];
+    // 完全一致
+    var exact=ent.filter(function(e){return e[0]===k;});
+    if(exact.length) return exact[0][1];
+    // 前方一致（"男_総数"など複合キーで"男"を探す場合に"男_"から始まるものを優先）
+    var starts=ent.filter(function(e){return e[0].indexOf(k+'_')===0||e[0].indexOf(k+'（')===0;});
+    if(starts.length) return bestNum(starts)||starts[0][1];
+    // キーの末尾一致（"_総人口"など）
+    var ends=ent.filter(function(e){return e[0].slice(-k.length)===k;});
+    if(ends.length) return bestNum(ends)||ends[0][1];
+  }
+  // 最終手段：数値最大の部分一致（合計を優先）
+  for(var i=0;i<keys.length;i++){
+    var matches=ent.filter(function(e){return e[0].indexOf(keys[i])!==-1;});
+    if(matches.length) return bestNum(matches)||matches[0][1];
+  }
+  return null;
+}
+
+document.getElementById('search-btn').addEventListener('click',runSearch);
+document.getElementById('addr-input').addEventListener('keydown',function(e){if(e.key==='Enter')runSearch();});
+
+function runSearch(){
+  var address=document.getElementById('addr-input').value.trim();
+  if(!address){showToast('住所を入力してください');return;}
+  var btn=document.getElementById('search-btn');
+  btn.disabled=true;
+  btn.textContent='取得中...';
+  var s=getSettings();
+  document.getElementById('result-area').innerHTML='<div class="loading"><div class="spinner"></div><p>データを取得中...</p></div>';
+  geocode(address)
+    .then(function(geo){
+      currentLat=geo.lat;currentLon=geo.lon;lastAddress=address;lastGeoName=geo.municName;
+      return Promise.all([
+        fetchPopulation(s.estatKey,geo.municCode).catch(function(e){return{_error:e.message};}),
+        fetchCompetitors(geo.lat,geo.lon,s.radius).catch(function(){return[];})
+      ]).then(function(res){return{geo:geo,pop:res[0]||{},comps:res[1]||[]};});
+    })
+    .then(function(r){
+      popData=r.pop;competitors=r.comps;
+      renderResults(r.geo,r.comps,r.pop,s.radius);
+      if(map) updateMap(r.comps,r.geo.lat,r.geo.lon);
+    })
+    .catch(function(e){
+      document.getElementById('result-area').innerHTML='<div class="empty"><span class="emoji">⚠️</span><p>エラー: '+e.message+'</p></div>';
+    })
+    .finally(function(){
+      btn.disabled=false;
+      btn.textContent='🔍 この住所で調査を開始';
+    });
+}
+
+function analyzeLocation(comps,pop,radius,estPopIn,estHHIn){
+  var popKeys=['総人口','人口（総数）','人口総数','全域','総数'];
+  var hhKeys=['世帯数','一般世帯数','世帯総数','全域'];
+  var popNum=0,hhNum=0;
+  // pop から数値抽出
+  Object.entries(pop).forEach(function(e){
+    var k=e[0],v=parseInt(String(e[1]).replace(/,/g,''))||0;
+    if(k.charAt(0)==='_') return;
+    if(popKeys.some(function(p){return k.indexOf(p)!==-1;})&&v>popNum) popNum=v;
+    if(hhKeys.some(function(p){return k.indexOf(p)!==-1;})&&v>hhNum) hhNum=v;
+  });
+  var singleHH=0;
+  Object.entries(pop).forEach(function(e){
+    var k=e[0],v=parseInt(String(e[1]).replace(/,/g,''))||0;
+    if(k.charAt(0)==='_') return;
+    if((k.indexOf('単独')!==-1||k.indexOf('単身')!==-1)&&v>singleHH) singleHH=v;
+  });
+
+  var compCount=comps.length;
+  var nearestDist=compCount>0?comps[0].dist:9999;
+  var r=parseInt(radius);
+
+  // 商圏人口推計（市区町村全体から半径面積で按分）
+  // 大田区約60km², 500m圏=0.785km² → 約1/76
+  // 市区町村人口があれば使う、なければそのまま
+  var estPop=estPopIn||0;
+  if(!estPop){
+    estPop=popNum>50000?Math.round(popNum*0.785/(Math.PI*r*r/1e6)):popNum;
+    if(estPop<10) estPop=popNum;
+  }
+  var estHH=estHHIn||Math.round(estPop*0.45);
+
+  // スコア計算
+  var popScore  = Math.min(100, Math.round(estPop/30));   // 3000人で100点（500m推定値）
+  var compScore = compCount===0?100:Math.min(100,Math.round(nearestDist/r*100));
+  var singleRate= hhNum>0?Math.round(singleHH/hhNum*100):30;
+  var singleScore= Math.min(100,Math.round(singleRate*2.5));
+  var total     = Math.round(popScore*0.35+compScore*0.40+singleScore*0.25);
+
+  var grade= total>=80?'A':total>=65?'B':total>=50?'C':'D';
+  var gradeLabel={A:'出店推奨',B:'概ね良好',C:'要検討',D:'出店困難'};
+  var gradeColor={A:'score-A',B:'score-B',C:'score-C',D:'score-D'};
+
+  // インサイト文章
+  var insights=[];
+  if(compCount===0) insights.push('半径'+r+'m圏内に競合店が見当たらず、<strong>独占商圏</strong>を形成できる可能性があります。');
+  else if(nearestDist>r*0.7) insights.push('最寄り競合まで'+nearestDist+'mあり、比較的<strong>競争が穏やか</strong>な環境です。');
+  else insights.push('最寄り競合が'+nearestDist+'mと近く、<strong>差別化戦略</strong>（台数・設備・清潔さ）が重要です。');
+  if(singleRate>=40) insights.push('単身世帯率が約'+singleRate+'%と高く、コインランドリーの主要顧客層が豊富です。');
+  else if(singleRate>0) insights.push('単身世帯率'+singleRate+'%。ファミリー向け大型洗濯機の導入でニーズを拡大できます。');
+  if(estPop>2000) insights.push('商圏内の推定人口は約'+estPop.toLocaleString('ja-JP')+'人で、安定した集客基盤が期待できます。');
+  else if(estPop>0) insights.push('推定商圏人口は約'+estPop.toLocaleString('ja-JP')+'人。駐車場確保で遠方顧客を取り込むことが重要です。');
+
+  return{total:total,grade:grade,gradeLabel:gradeLabel[grade],gradeClass:gradeColor[grade],
+    popScore:popScore,compScore:compScore,singleScore:singleScore,
+    compCount:compCount,nearestDist:nearestDist,singleRate:singleRate,
+    estPop:estPop,estHH:estHH,insights:insights};
+}
+
+function renderResults(geo,comps,pop,radius){
+  var area=document.getElementById('result-area');
+  var hasData=pop&&Object.keys(pop).length>0&&!pop._error;
+  var err=pop&&pop._error||null;
+  var src=pop&&pop._source||'e-Stat';
+  var mcode=pop&&pop._municCode||'';
+  var entries=pop?Object.entries(pop).filter(function(e){return e[0].charAt(0)!=='_';}):[];
+  var totalPop=fv(pop,['総人口','人口（総数）','人口総数','全域','総数'])||'—';
+  var households=fv(pop,['世帯数','一般世帯数','世帯総数','一般世帯'])||'—';
+  var singleHH=fv(pop,['単独世帯','単身世帯','単独（一人）世帯'])||'—';
+  var showGrid=hasData&&(totalPop!=='—'||households!=='—');
+
+  // 性別・年代キーを抽出（数値最大 = 合計値を使用）
+  var maleVal=fv(pop,['男_総数','男（総数）','男性','男'])||'—';
+  var femaleVal=fv(pop,['女_総数','女（総数）','女性','女'])||'—';
+  var age0=fv(pop,['年少人口','0〜14歳','0-14'])||'—';
+  var age15=fv(pop,['生産年齢人口','15〜64歳','15-64'])||'—';
+  var age65=fv(pop,['老年人口','65歳以上','高齢者'])||'—';
+  var singleFv=fv(pop,['単独世帯数','単独_一般世帯','単独（1人）','単身世帯','単独世帯'])||'—';
+  if(singleHH==='—'&&singleFv!=='—') singleHH=singleFv;
+  // 妥当性チェック：男女合計が総人口の80%以上でなければ表示しない
+  var totalN=parseInt(String(totalPop).replace(/,/g,''))||0;
+  var maleN=parseInt(String(maleVal).replace(/,/g,''))||0;
+  var femaleN=parseInt(String(femaleVal).replace(/,/g,''))||0;
+  var genderOK=totalN>0&&maleN>totalN*0.1&&femaleN>totalN*0.1&&(maleN+femaleN)>totalN*0.5;
+
+  var popHtml='';
+  if(showGrid){
+    popHtml='<div class="stat-grid">'
+      +'<div class="stat-item"><div class="stat-label">総人口</div><div class="stat-value">'+fmt(totalPop)+'<span class="stat-unit"> 人</span></div></div>'
+      +'<div class="stat-item"><div class="stat-label">総世帯数</div><div class="stat-value">'+fmt(households)+'<span class="stat-unit"> 世帯</span></div></div>'
+      +'<div class="stat-item"><div class="stat-label">単身世帯</div><div class="stat-value">'+fmt(singleHH)+'<span class="stat-unit"> 世帯</span></div></div>'
+      +'<div class="stat-item"><div class="stat-label">単身世帯率</div><div class="stat-value">'+rate(singleHH,households)+'<span class="stat-unit"> %</span></div></div>'
+      +'</div>';
+    if(genderOK){
+      popHtml+='<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">'
+        +'<p style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px;">男女別</p>'
+        +'<div class="stat-grid">'
+        +'<div class="stat-item"><div class="stat-label">👨 男性</div><div class="stat-value" style="font-size:15px">'+fmt(maleVal)+'<span class="stat-unit"> 人</span></div></div>'
+        +'<div class="stat-item"><div class="stat-label">👩 女性</div><div class="stat-value" style="font-size:15px">'+fmt(femaleVal)+'<span class="stat-unit"> 人</span></div></div>'
+        +'</div></div>';
+    }
+    if(age0!=='—'||age15!=='—'||age65!=='—'){
+      popHtml+='<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">'
+        +'<p style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px;">年代別</p>'
+        +'<div class="stat-grid">'
+        +'<div class="stat-item"><div class="stat-label">👶 0〜14歳</div><div class="stat-value" style="font-size:14px">'+fmt(age0)+'<span class="stat-unit"> 人</span></div></div>'
+        +'<div class="stat-item"><div class="stat-label">💼 15〜64歳</div><div class="stat-value" style="font-size:14px">'+fmt(age15)+'<span class="stat-unit"> 人</span></div></div>'
+        +'<div class="stat-item"><div class="stat-label">🧓 65歳以上</div><div class="stat-value" style="font-size:14px">'+fmt(age65)+'<span class="stat-unit"> 人</span></div></div>'
+        +'</div></div>';
+    }
+    // 推定商圏人口（面積按分）
+    var totalN2=parseInt(String(totalPop).replace(/,/g,''))||0;
+    var hhN2=parseInt(String(households).replace(/,/g,''))||0;
+    var r2=parseInt(radius);
+    // 市区町村の平均面積（km²）から按分 - 都市部平均25km²を想定
+    var circleArea=Math.PI*r2*r2/1e6; // km²
+    var munArea=25; // デフォルト都市部想定
+    if(totalN2>200000) munArea=50; else if(totalN2>100000) munArea=25; else if(totalN2>50000) munArea=15; else munArea=8;
+    var estPopR=totalN2>0?Math.round(totalN2*circleArea/munArea):0;
+    var estHHR=hhN2>0?Math.round(hhN2*circleArea/munArea):0;
+    if(showGrid&&estPopR>0){
+      popHtml+='<div style="margin-top:10px;padding-top:10px;border-top:2px dashed var(--primary)">'
+        +'<p style="font-size:11px;font-weight:700;color:var(--primary);margin-bottom:6px;">📍 '+radius+'m圏内 推定値（面積按分）</p>'
+        +'<div class="stat-grid">'
+        +'<div class="stat-item" style="border:1px solid var(--primary)"><div class="stat-label">推定人口</div><div class="stat-value" style="color:var(--primary)">'+estPopR.toLocaleString('ja-JP')+'<span class="stat-unit"> 人</span></div></div>'
+        +'<div class="stat-item" style="border:1px solid var(--primary)"><div class="stat-label">推定世帯数</div><div class="stat-value" style="color:var(--primary)">'+estHHR.toLocaleString('ja-JP')+'<span class="stat-unit"> 世帯</span></div></div>'
+        +'</div>'
+        +'<p style="font-size:10px;color:var(--muted);margin-top:4px;">※市区町村全体を均等分布と仮定した概算値</p>'
+        +'</div>';
+    }
+    popHtml+='<p style="font-size:11px;color:var(--muted);margin-top:8px;">📊 上段：市区町村全体('+mcode+') ／ 下段：商圏推定</p>';
+    // 表示済みキー以外の全データを補足として表示
+    var shownKeys=['_source','_municCode','_title','全域','人口集中地区','非人口集中地区'];
+    var extra=entries.filter(function(e){
+      var k=e[0];
+      return !shownKeys.some(function(sk){return k.indexOf(sk)!==-1;})
+        &&k.indexOf('人口集中')!==-1===false;
+    }).slice(0,20);
+    if(extra.length>0){
+      popHtml+='<details style="margin-top:8px"><summary style="font-size:11px;color:var(--primary);cursor:pointer">▶ 詳細データ（'+extra.length+'件）</summary>'
+        +'<div style="margin-top:6px">';
+      extra.forEach(function(e){
+        popHtml+='<div class="data-row"><span class="dk" style="font-size:11px">'+e[0]+'</span><span class="dv">'+fmt(e[1])+'</span></div>';
+      });
+      popHtml+='</div></details>';
+    }
+  } else if(hasData&&entries.length>0){
+    popHtml='<p style="font-size:11px;font-weight:600;color:var(--muted);margin-bottom:6px;">取得データ('+mcode+')</p>';
+    entries.slice(0,15).forEach(function(e){
+      popHtml+='<div class="data-row"><span class="dk">'+e[0]+'</span><span class="dv">'+fmt(e[1])+'</span></div>';
+    });
+  } else if(err){
+    popHtml='<p style="font-size:13px;color:var(--danger);padding:8px 0;">⚠ '+err+'</p>';
+  } else {
+    popHtml='<p style="font-size:13px;color:var(--muted);padding:8px 0;">設定でe-Stat APIキーを登録してください</p>'
+      +'<a href="https://www.e-stat.go.jp/api/" target="_blank" style="color:var(--primary);font-size:13px;">→ 無料登録はこちら</a>';
+  }
+
+  var compHtml='';
+  if(comps.length===0){
+    compHtml='<p style="padding:16px 0;color:var(--muted);font-size:13px;">競合店が見つかりませんでした<br><span style="font-size:11px">※OSM未登録の店舗は表示されません</span></p>';
+  } else {
+    comps.forEach(function(c,i){
+      var nm=c.name||'';
+      var dispName=nm?nm:'OSM未登録店舗'+(i+1);
+      var isUnknown=!nm;
+      var mapUrl='https://maps.google.com/?q='+c.lat+','+c.lon;
+      compHtml+='<div class="competitor-item">'
+        +'<span class="dist-badge'+(c.dist>800?' far':'')+'">'+c.dist+'m</span>'
+        +'<div style="flex:1"><div class="comp-name">'
+        +(isUnknown?'<span style="color:var(--muted)">'+dispName+'</span>':dispName)
+        +'</div>'
+        +'<div class="comp-detail">'+(c.hours||'営業時間：要確認')+'</div>'
+        +(c.addr?'<div class="comp-detail">'+c.addr+'</div>':'')
+        +'</div>'
+        +'<a href="'+mapUrl+'" target="_blank" style="font-size:18px;text-decoration:none;flex-shrink:0;">🗺</a>'
+        +'</div>';
+    });
+    compHtml+='<p style="font-size:11px;color:var(--muted);padding:8px 0 0;">🗺タップでGoogleマップ確認</p>';
+  }
+
+  area.innerHTML=
+    '<p class="section-title">📍 '+geo.municName+'</p>'
+    +'<div class="card"><div class="card-header"><span class="icon">👥</span><h3>人口・世帯数</h3>'
+    +'<span class="badge">'+(hasData?src:(err?'エラー':'未設定'))+'</span></div>'
+    +'<div class="card-body">'+popHtml+'</div></div>'
+    +'<p class="section-title">🏪 周辺コインランドリー（実測 '+radius+'m圏内 '+comps.length+'件）</p>'
+    +'<div class="card"><div class="card-body" style="padding:0 14px;">'+compHtml+'</div></div>'
+    +'<p class="section-title">📝 現地メモ</p>'
+    +'<div class="card"><div class="card-body">'
+    +'<textarea class="notes-area" id="notes-area" placeholder="駐車場台数、視認性など..."></textarea>'
+    +'</div></div>'
+    +'<button class="pdf-btn" id="pdf-btn">📄 PDFで保存</button>'
+    +'<p style="font-size:11px;color:var(--muted);text-align:center;padding:0 16px 16px;">印刷ダイアログで「PDFとして保存」を選択してください</p>';
+
+  // AI分析カード
+  if(currentLat){
+    var ai=analyzeLocation(comps,pop,radius,estPopR,estHHR);
+    var fillColor=function(s){return s>=70?'green':s>=50?'blue':s>=30?'orange':'red';};
+    var aiHtml='<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px;">'
+      +'<div class="score-ring"><div class="score-circle '+ai.gradeClass+'">'+ai.grade+'</div>'
+      +'<div class="score-label">'+ai.gradeLabel+'</div></div>'
+      +'<div style="flex:1">'
+      +'<p style="font-size:13px;font-weight:700;margin-bottom:8px;">総合スコア '+ai.total+'/100</p>'
+      +'<div class="analysis-bar"><div class="analysis-fill '+fillColor(ai.total)+'" style="width:'+ai.total+'%"></div></div>'
+      +'<p style="font-size:11px;color:var(--muted);">人口'+ai.popScore+'点 / 競合'+ai.compScore+'点 / 世帯'+ai.singleScore+'点</p>'
+      +'</div></div>'
+      +'<div class="analysis-row"><span class="analysis-icon">👥</span><div class="analysis-content">'
+      +'<div class="analysis-title">商圏人口</div>'
+      +'<div class="analysis-bar"><div class="analysis-fill '+fillColor(ai.popScore)+'" style="width:'+ai.popScore+'%"></div></div>'
+      +'<div class="analysis-text">推定人口 '+ai.estPop.toLocaleString('ja-JP')+'人 ／ 推定世帯 '+ai.estHH.toLocaleString('ja-JP')+'世帯（'+radius+'m圏内）</div></div></div>'
+      +'<div class="analysis-row"><span class="analysis-icon">🏪</span><div class="analysis-content">'
+      +'<div class="analysis-title">競合環境</div>'
+      +'<div class="analysis-bar"><div class="analysis-fill '+fillColor(ai.compScore)+'" style="width:'+ai.compScore+'%"></div></div>'
+      +'<div class="analysis-text">'+(ai.compCount===0?'競合なし（独占商圏）':ai.compCount+'件 / 最寄り'+ai.nearestDist+'m')+'</div></div></div>'
+      +'<div class="analysis-row"><span class="analysis-icon">🏠</span><div class="analysis-content">'
+      +'<div class="analysis-title">単身世帯率</div>'
+      +'<div class="analysis-bar"><div class="analysis-fill '+fillColor(ai.singleScore)+'" style="width:'+ai.singleScore+'%"></div></div>'
+      +'<div class="analysis-text">'+(ai.singleRate>0?'約'+ai.singleRate+'%':'データなし')+'</div></div></div>'
+      +'<div class="insight-box"><p>'+ai.insights.join('<br>')+'</p></div>';
+    var aiCard=document.createElement('div');
+    aiCard.className='card';
+    aiCard.innerHTML='<div class="card-header"><span class="icon">🤖</span><h3>AI立地分析</h3><span class="badge">自動判定</span></div>'
+      +'<div class="card-body">'+aiHtml+'</div>';
+    var pdfBtn=document.getElementById('pdf-btn');
+    if(pdfBtn) area.insertBefore(aiCard,pdfBtn.previousElementSibling||pdfBtn);
+  }
+
+  var saved=localStorage.getItem('notes_'+lastAddress);
+  if(saved) document.getElementById('notes-area').value=saved;
+  document.getElementById('notes-area').addEventListener('input',function(e){
+    localStorage.setItem('notes_'+lastAddress,e.target.value);
+  });
+  document.getElementById('pdf-btn').addEventListener('click',printPDF);
+}
+
+function printPDF(){
+  window.print();
+}
+
+function initMap(){
+  if(map){if(currentLat) updateMap(competitors,currentLat,currentLon);return;}
+  map=L.map('leaflet-map').setView([35.68,139.69],13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(map);
+  if(currentLat) updateMap(competitors,currentLat,currentLon);
+}
+
+function updateMap(comps,lat,lon){
+  if(!map) return;
+  map.eachLayer(function(l){if(l instanceof L.Marker||l instanceof L.Circle)map.removeLayer(l);});
+  L.marker([lat,lon],{icon:L.divIcon({html:'🎯',className:'',iconSize:[24,24],iconAnchor:[12,12]})})
+    .addTo(map).bindPopup('📍 調査地点').openPopup();
+  L.circle([lat,lon],{radius:getSettings().radius,color:'#1a56db',fillColor:'#1a56db',fillOpacity:0.05,weight:1.5}).addTo(map);
+  comps.forEach(function(c){
+    if(!c.lat) return;
+    L.marker([c.lat,c.lon],{icon:L.divIcon({html:'🏪',className:'',iconSize:[22,22],iconAnchor:[11,11]})})
+      .addTo(map).bindPopup('<b>'+c.name+'</b><br>'+c.dist+'m<br>'+(c.hours||'要確認'));
+  });
+  map.setView([lat,lon],15);
+  setTimeout(function(){map.invalidateSize();},100);
+}
+
+loadSettings();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
